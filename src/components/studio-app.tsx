@@ -13,13 +13,14 @@ import {
   Square,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES, EXAMPLES, getExample, randomExample } from "@/data/catalog";
 import { PALETTE_NAMES } from "@/data/palettes";
 import { textToPath } from "@/data/glyphs";
 import { analyzePath, coefficientMagnitude } from "@/engine/epicycles";
 import type { Vec2 } from "@/engine/resample";
 import { downloadText } from "@/lib/download";
+import { formatMiss } from "@/lib/plot";
 import { pointsFromSvgPath } from "@/lib/svg-path";
 import { loadJson, saveJson, STORAGE_KEYS } from "@/lib/storage";
 import { studioSchema } from "@/schema/studio";
@@ -44,8 +45,9 @@ export function StudioApp() {
   const [notice, setNotice] = useState("");
   const [text, setText] = useState("Fourier");
   const [svg, setSvg] = useState("M 10 80 C 40 10, 65 10, 95 80");
+  const [ready, setReady] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const exampleId = params.get("example");
     const harmonicParam = Number(params.get("harmonics"));
@@ -58,6 +60,9 @@ export function StudioApp() {
       const saved = loadJson(STORAGE_KEYS.studio, studioSchema);
       if (saved && saved.points.length > 1) useStudio.getState().patch(saved);
     }
+    /* eslint-disable react-hooks/set-state-in-effect -- apply the share URL before the stage paints */
+    setReady(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
     return useStudio.subscribe((next) => {
       try {
         saveJson(STORAGE_KEYS.studio, snapshotOf(next));
@@ -78,7 +83,13 @@ export function StudioApp() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) {
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLButtonElement ||
+        (target instanceof HTMLElement && target.getAttribute("role") === "slider")
+      ) {
         return;
       }
       if (event.key === " ") {
@@ -86,12 +97,15 @@ export function StudioApp() {
         setPlaying((value) => !value);
       } else if (event.key === "ArrowRight") stage.current?.step(0.02);
       else if (event.key === "ArrowLeft") stage.current?.step(-0.02);
-      else if (event.key === "[") state.patch({ harmonics: Math.max(1, state.harmonics - 1) });
-      else if (event.key === "]") state.patch({ harmonics: Math.min(state.samples, state.harmonics + 1) });
+      else if (event.key === "[" || event.key === "]") {
+        const current = useStudio.getState();
+        const next = event.key === "]" ? current.harmonics + 1 : current.harmonics - 1;
+        current.patch({ harmonics: Math.max(1, Math.min(current.samples, next)) });
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state]);
+  }, []);
 
   const harmonicCount = buildup ? revealed : state.harmonics;
   const analysis = useMemo(
@@ -161,11 +175,17 @@ export function StudioApp() {
     url.search = "";
     if (state.exampleId) url.searchParams.set("example", state.exampleId);
     url.searchParams.set("harmonics", String(state.harmonics));
-    await navigator.clipboard.writeText(url.toString());
-    setNotice(state.exampleId ? "Link copied." : "Link copied. Custom drawings stay on this device.");
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setNotice(state.exampleId ? "Link copied." : "Link copied. Custom drawings stay on this device.");
+    } catch {
+      setNotice("Could not copy the link.");
+    }
   }
 
-  const miss = Math.round(analysis.error * 100);
+  if (!ready) {
+    return <div className="panel h-[520px]" aria-hidden />;
+  }
   const sampleIndex = Math.max(0, SAMPLE_CHOICES.indexOf(state.samples));
 
   return (
@@ -318,7 +338,7 @@ export function StudioApp() {
       <aside className="panel grid max-h-[calc(100vh-7rem)] gap-4 overflow-auto p-4">
         <div>
           <p className="text-sm font-medium">Average miss</p>
-          <p className="font-mono text-2xl text-ink">{miss}%</p>
+          <p className="font-mono text-2xl text-ink">{formatMiss(analysis.error)}</p>
           <p className="text-xs leading-5 text-muted">of the shape&apos;s size, with {analysis.selected.length} circles.</p>
         </div>
         <SliderField
@@ -442,10 +462,10 @@ function Spectrum({ analysis }: { analysis: ReturnType<typeof analyzePath> }) {
   return (
     <div>
       <p className="mb-2 text-sm font-medium">Frequency spectrum</p>
-      <div className="flex h-24 items-end gap-1">
+      <div className="flex h-24 items-end gap-1 overflow-x-auto">
         {bars.map((bar) => (
-          <div key={bar.k} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <div className="w-full rounded-t-md bg-purple" style={{ height: `${(coefficientMagnitude(bar) / max) * 100}%` }} />
+          <div key={bar.k} className="flex w-5 shrink-0 flex-col items-center gap-1">
+            <div className="w-full rounded-t-md bg-purple" style={{ height: `${Math.round((coefficientMagnitude(bar) / max) * 100)}%` }} />
             <span className="font-mono text-[10px] text-muted">{bar.k}</span>
           </div>
         ))}

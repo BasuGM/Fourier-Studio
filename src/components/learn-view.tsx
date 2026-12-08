@@ -8,6 +8,7 @@ import { LESSONS, type Lesson } from "@/data/lessons";
 import { analyzePath } from "@/engine/epicycles";
 import { regularPolygon } from "@/engine/paths";
 import { sampleWave, sine, squareSeries } from "@/engine/signals";
+import { wavePoints } from "@/lib/plot";
 import { EpicycleStage } from "./epicycle-stage";
 import { SliderField } from "./ui/slider-field";
 import "katex/dist/katex.min.css";
@@ -146,11 +147,9 @@ const stageView = {
 };
 
 function MiniWave({ values }: { values: number[] }) {
-  const max = Math.max(...values.map((value) => Math.abs(value)), 0.001);
-  const points = values.map((value, index) => `${(index / (values.length - 1)) * 280},${70 - (value / max) * 50}`).join(" ");
   return (
     <svg viewBox="0 0 280 90" className="mb-3 h-28 w-full" role="img" aria-label="Wave">
-      <polyline fill="none" stroke="#3b82f6" strokeWidth="2" points={points} />
+      <polyline fill="none" stroke="#3b82f6" strokeWidth="2" points={wavePoints(values, 280, 90)} />
     </svg>
   );
 }

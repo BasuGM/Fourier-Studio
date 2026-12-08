@@ -73,6 +73,7 @@ export function GalleryView() {
           </button>
         ))}
       </div>
+      {items.length === 0 ? <p className="text-sm text-muted">No examples match that search.</p> : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((example) => (
           <article key={example.id} className="panel overflow-hidden">
@@ -112,7 +113,7 @@ function Preview({ example }: { example: Example }) {
       order: "magnitude",
     }).reconstructed;
   }, [example]);
-  const points = path.map((point) => `${80 + point.x * 58},${70 - point.y * 58}`).join(" ");
+  const points = path.map((point) => `${Math.round(80 + point.x * 58)},${Math.round(70 - point.y * 58)}`).join(" ");
   return (
     <svg viewBox="0 0 160 140" className="h-36 w-full bg-[#f8fafc]" role="img" aria-label={`${example.name} preview`}>
       <polyline fill="none" stroke="#f97360" strokeWidth="2.5" points={points} />

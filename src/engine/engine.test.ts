@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { C } from "./complex";
 import { dft, fft, idft, ifft } from "./dft";
 import { fft2, ifft2 } from "./fft2d";
-import { highPass, keepStrongest, lowPass } from "./filter";
+import { highPass, keepStrongest, lowPass, removeFrequencies } from "./filter";
 import { joinStrokes } from "./join";
 import { analyzePath, reconstructPoint, selectCoefficients, toCoefficients } from "./epicycles";
 import { circle, regularPolygon } from "./paths";
 import { centerAndScale, resampleClosed } from "./resample";
-import { sampleWave, square, squareSeries } from "./signals";
+import { sampleWave, sine, square, squareSeries } from "./signals";
 import { applyWindow } from "./window";
 
 function randComplex(n: number, seed = 3) {
@@ -156,6 +156,33 @@ describe("signals, windows, filters, and images", () => {
     const strongest = keepStrongest(bins, 0.5);
     const kept = strongest.filter((b) => b.re !== 0 || b.im !== 0);
     expect(kept.length).toBe(2);
+  });
+
+  it("removes a real tone only when both conjugate bins go", () => {
+    const samples = sampleWave((t) => sine(t, { amplitude: 1, frequency: 3, phase: 0, offset: 0, duty: 0.5 }), 64);
+    const bins = fft(samples.map((value) => ({ re: value, im: 0 })));
+    const half = removeFrequencies(bins, [3]).map((bin, index) => (index === 64 - 3 ? bin : bin));
+    expect(Math.hypot(half[3].re, half[3].im)).toBe(0);
+    expect(Math.hypot(half[64 - 3].re, half[64 - 3].im)).toBe(0);
+    const leftover = ifft(bins.map((bin, index) => (index === 3 ? { re: 0, im: 0 } : bin))).map((bin) => bin.re);
+    const gone = ifft(removeFrequencies(bins, [3])).map((bin) => bin.re);
+    const energy = (values: number[]) => values.reduce((sum, value) => sum + value * value, 0);
+    expect(energy(gone)).toBeLessThan(energy(leftover) * 0.01);
+  });
+
+  it("draws a square under the 8% goal only after the third slow circle", () => {
+    const options = { samples: 256, smoothing: 0, order: "frequency" as const };
+    const two = analyzePath(regularPolygon(4), { ...options, harmonics: 2 });
+    const three = analyzePath(regularPolygon(4), { ...options, harmonics: 3 });
+    expect(two.error).toBeGreaterThan(0.08);
+    expect(three.error).toBeLessThan(0.08);
+  });
+
+  it("settles the square-wave overshoot near 1.18", () => {
+    let peak = 0;
+    for (let i = 0; i < 4000; i++) peak = Math.max(peak, squareSeries(i / 4000, 40));
+    expect(peak).toBeGreaterThan(1.15);
+    expect(peak).toBeLessThan(1.2);
   });
 
   it("round-trips a 2D transform", () => {

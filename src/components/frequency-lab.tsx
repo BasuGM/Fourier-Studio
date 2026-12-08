@@ -3,8 +3,10 @@
 import { useMemo, useState } from "react";
 import { fft, ifft } from "@/engine/dft";
 import { signedFrequency } from "@/engine/epicycles";
+import { removeFrequencies } from "@/engine/filter";
 import { addNoise, sampleWave, sine } from "@/engine/signals";
 import { applyWindow, type WindowName } from "@/engine/window";
+import { wavePoints } from "@/lib/plot";
 import { Button } from "./ui/button";
 import { SliderField } from "./ui/slider-field";
 
@@ -49,7 +51,7 @@ export function FrequencyLab() {
     if (zeroPhase || preset === "phase") {
       bins = bins.map((bin) => (preset === "phase" && !zeroPhase ? { re: Math.hypot(bin.re, bin.im), im: 0 } : zeroPhase ? { re: Math.hypot(bin.re, bin.im), im: 0 } : bin));
     }
-    bins = bins.map((bin, index) => (removed.includes(index) ? { re: 0, im: 0 } : bin));
+    bins = removeFrequencies(bins, removed);
     const rebuilt = ifft(bins).map((bin) => bin.re);
     const spectrum = bins.slice(0, Math.min(32, Math.floor(bins.length / 2))).map((bin, index) => ({
       index,
@@ -82,7 +84,7 @@ export function FrequencyLab() {
               onClick={() => setRemoved((list) => (list.includes(bin.index) ? list.filter((item) => item !== bin.index) : [...list, bin.index]))}
               className="flex flex-1 flex-col items-center gap-1"
             >
-              <span className="w-full rounded-t" style={{ height: `${(bin.mag / max) * 96}px`, background: removed.includes(bin.index) ? "#e2e8f0" : "#8b5cf6" }} />
+              <span className="w-full rounded-t" style={{ height: `${Math.round((bin.mag / max) * 96)}px`, background: removed.includes(bin.index) ? "#e2e8f0" : "#8b5cf6" }} />
               <span className="font-mono text-[10px] text-muted">{bin.index}</span>
             </button>
           ))}
@@ -90,19 +92,27 @@ export function FrequencyLab() {
         <p className="mt-3 text-sm leading-6 text-muted">Click a bar to remove that frequency, then compare the blue original with the coral rebuild.</p>
       </section>
       <aside className="panel grid gap-4 p-4 md:grid-cols-2">
-        <SliderField label="Noise" min={0} max={1.5} step={0.01} value={noise} display={noise.toFixed(2)} onChange={setNoise} />
-        <SliderField label="Strongest bins" min={1} max={16} step={1} value={kept} onChange={setKept} />
-        <SliderField label="Record length" min={32} max={256} step={32} value={length} onChange={setLength} hint="A tone that does not fit the window leaks into neighboring bars." />
-        <label className="grid gap-1 text-sm">
-          Window
-          <select value={windowName} onChange={(event) => setWindowName(event.target.value as WindowName)} className="h-10 rounded-xl border border-line px-3">
-            <option value="rectangular">Rectangular</option>
-            <option value="hann">Hann</option>
-            <option value="hamming">Hamming</option>
-          </select>
-        </label>
-        <SliderField label="Samples per second" min={8} max={64} step={1} value={sampleRate} onChange={setSampleRate} />
-        <SliderField label="Tone frequency" min={1} max={40} step={1} value={tone} display={`${tone} Hz`} onChange={setTone} hint={`Nyquist is ${nyquist} Hz. Above that, the samples pretend the tone is slower.`} />
+        {preset === "hidden" || preset === "denoise" ? <SliderField label="Noise" min={0} max={1.5} step={0.01} value={noise} display={noise.toFixed(2)} onChange={setNoise} /> : null}
+        {preset === "strong" ? <SliderField label="Strongest bins" min={1} max={16} step={1} value={kept} onChange={setKept} hint="Each real tone uses two bins, one for each direction of spin." /> : null}
+        {preset === "leak" ? (
+          <>
+            <SliderField label="Record length" min={32} max={256} step={32} value={length} onChange={setLength} hint="A tone that does not fit the window leaks into neighboring bars." />
+            <label className="grid gap-1 text-sm">
+              Window
+              <select value={windowName} onChange={(event) => setWindowName(event.target.value as WindowName)} className="h-10 rounded-xl border border-line px-3">
+                <option value="rectangular">Rectangular</option>
+                <option value="hann">Hann</option>
+                <option value="hamming">Hamming</option>
+              </select>
+            </label>
+          </>
+        ) : null}
+        {preset === "alias" ? (
+          <>
+            <SliderField label="Samples per second" min={8} max={64} step={1} value={sampleRate} onChange={setSampleRate} />
+            <SliderField label="Tone frequency" min={1} max={40} step={1} value={tone} display={`${tone} Hz`} onChange={setTone} hint={`Nyquist is ${nyquist} Hz. Above that, the samples pretend the tone is slower.`} />
+          </>
+        ) : null}
         <Button size="sm" variant={zeroPhase ? "primary" : "secondary"} onClick={() => setZeroPhase((value) => !value)}>
           {zeroPhase ? "Phase cleared" : "Clear phase"}
         </Button>
@@ -114,15 +124,11 @@ export function FrequencyLab() {
 function WaveRow({ values, color, label }: { values: number[]; color: string; label: string }) {
   const width = 640;
   const height = 90;
-  const max = Math.max(...values.map((value) => Math.abs(value)), 0.001);
-  const points = values
-    .map((value, index) => `${(index / Math.max(1, values.length - 1)) * width},${height / 2 - (value / max) * (height * 0.4)}`)
-    .join(" ");
   return (
     <div className="mb-2">
       <p className="text-xs text-muted">{label}</p>
       <svg viewBox={`0 0 ${width} ${height}`} className="h-20 w-full" role="img" aria-label={label}>
-        <polyline fill="none" stroke={color} strokeWidth="2" points={points} />
+        <polyline fill="none" stroke={color} strokeWidth="2" points={wavePoints(values, width, height)} />
       </svg>
     </div>
   );

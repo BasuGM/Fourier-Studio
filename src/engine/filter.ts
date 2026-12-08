@@ -22,6 +22,19 @@ export function highPass(bins: Complex[], cutoff: number): Complex[] {
   return maskBins(bins, [{ low: cutoff, high: n / 2 }]);
 }
 
+/** Positive frequency bin and its negative twin. A real signal needs both removed. */
+export function conjugateIndexes(index: number, n: number): number[] {
+  if (n <= 0) return [];
+  const i = ((index % n) + n) % n;
+  const mirror = (n - i) % n;
+  return i === mirror ? [i] : [i, mirror];
+}
+
+export function removeFrequencies(bins: Complex[], indexes: number[]): Complex[] {
+  const drop = new Set(indexes.flatMap((index) => conjugateIndexes(index, bins.length)));
+  return bins.map((bin, index) => (drop.has(index) ? { re: 0, im: 0 } : bin));
+}
+
 export function keepStrongest(bins: Complex[], fraction: number): Complex[] {
   const n = bins.length;
   const keep = Math.max(1, Math.round(n * Math.min(1, Math.max(0, fraction))));

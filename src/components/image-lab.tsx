@@ -23,7 +23,7 @@ export function ImageLab() {
     const filter: ImageFilter =
       mode === "low" ? { kind: "low", cutoff }
       : mode === "high" ? { kind: "high", cutoff }
-      : mode === "band" ? { kind: "band", low: cutoff, high: band }
+      : mode === "band" ? { kind: "band", low: Math.min(cutoff, band), high: Math.max(cutoff, band) }
       : mode === "percent" ? { kind: "percent", fraction }
       : mode === "directional" ? { kind: "directional", axis, spread }
       : { kind: "phase-zero" };
@@ -77,9 +77,9 @@ export function ImageLab() {
         </label>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        <Panel title="Original"><canvas id="freq-original" className="w-full rounded-2xl bg-[#f8fafc]" /></Panel>
-        <Panel title="Magnitude spectrum"><canvas id="freq-spectrum" className="w-full rounded-2xl bg-[#0f172a]" /></Panel>
-        <Panel title="Filtered"><canvas id="freq-output" className="w-full rounded-2xl bg-[#f8fafc]" /></Panel>
+        <Panel title="Original"><canvas id="freq-original" aria-label="Original image" className="w-full rounded-2xl bg-[#f8fafc]" /></Panel>
+        <Panel title="Magnitude spectrum"><canvas id="freq-spectrum" aria-label="Magnitude spectrum" className="w-full rounded-2xl bg-[#0f172a]" /></Panel>
+        <Panel title="Filtered"><canvas id="freq-output" aria-label="Filtered image" className="w-full rounded-2xl bg-[#f8fafc]" /></Panel>
       </div>
       <section className="panel grid gap-4 p-4 md:grid-cols-2">
         <div className="flex flex-wrap gap-2">
@@ -87,14 +87,18 @@ export function ImageLab() {
             <Button key={item} size="sm" variant={mode === item ? "primary" : "secondary"} onClick={() => setMode(item)}>{item}</Button>
           ))}
         </div>
-        <SliderField label="Cutoff" min={0.02} max={1} step={0.01} value={cutoff} display={cutoff.toFixed(2)} onChange={setCutoff} hint="Low-pass blurs. High-pass keeps edges." />
-        <SliderField label="Band high" min={0.05} max={1} step={0.01} value={band} display={band.toFixed(2)} onChange={setBand} />
-        <SliderField label="Coefficients kept" min={0.01} max={0.5} step={0.01} value={fraction} display={`${Math.round(fraction * 100)}%`} onChange={setFraction} />
-        <SliderField label="Wedge width" min={0.05} max={1.2} step={0.01} value={spread} display={spread.toFixed(2)} onChange={setSpread} />
-        <div className="flex gap-2">
-          <Button size="sm" variant={axis === "horizontal" ? "primary" : "secondary"} onClick={() => setAxis("horizontal")}>Horizontal</Button>
-          <Button size="sm" variant={axis === "vertical" ? "primary" : "secondary"} onClick={() => setAxis("vertical")}>Vertical</Button>
-        </div>
+        {mode === "low" || mode === "high" || mode === "band" ? (
+          <SliderField label="Cutoff" min={0.02} max={1} step={0.01} value={cutoff} display={cutoff.toFixed(2)} onChange={setCutoff} hint="Low-pass blurs. High-pass keeps edges." />
+        ) : null}
+        {mode === "band" ? <SliderField label="Band high" min={0.05} max={1} step={0.01} value={band} display={band.toFixed(2)} onChange={setBand} /> : null}
+        {mode === "percent" ? <SliderField label="Coefficients kept" min={0.01} max={0.5} step={0.01} value={fraction} display={`${Math.round(fraction * 100)}%`} onChange={setFraction} /> : null}
+        {mode === "directional" ? <SliderField label="Wedge width" min={0.05} max={1.2} step={0.01} value={spread} display={spread.toFixed(2)} onChange={setSpread} /> : null}
+        {mode === "directional" ? (
+          <div className="flex gap-2">
+            <Button size="sm" variant={axis === "horizontal" ? "primary" : "secondary"} onClick={() => setAxis("horizontal")}>Horizontal</Button>
+            <Button size="sm" variant={axis === "vertical" ? "primary" : "secondary"} onClick={() => setAxis("vertical")}>Vertical</Button>
+          </div>
+        ) : null}
         <p className="text-sm leading-6 text-muted md:col-span-2">
           Photos stay in the browser. Clearing the phase while keeping magnitudes usually destroys a picture, which is the point of the phase experiment.
         </p>

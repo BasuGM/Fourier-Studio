@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CHALLENGES, EXPERIMENTS } from "@/data/activities";
 import { getExample } from "@/data/catalog";
-import { fft } from "@/engine/dft";
+import { fft, ifft } from "@/engine/dft";
 import { analyzePath, coefficientMagnitude, reconstructPath, type Coefficient } from "@/engine/epicycles";
+import { keepStrongest } from "@/engine/filter";
 import { circle, regularPolygon, starPolygon } from "@/engine/paths";
+import type { Vec2 } from "@/engine/resample";
 import { addNoise, mixOscillators, sampleWave, sine, squareSeries, type Oscillator } from "@/engine/signals";
-import { filterImage, makePattern } from "@/lib/image-freq";
+import { filterImage, makePattern, paintGray } from "@/lib/image-freq";
+import { formatMiss, wavePoints } from "@/lib/plot";
 import { playTones, stopAudio } from "@/lib/audio";
 import { EpicycleStage } from "./epicycle-stage";
 import { Button } from "./ui/button";
@@ -68,6 +71,9 @@ function ExperimentBody({ slug }: { slug: string }) {
   const [terms, setTerms] = useState(5);
   const [harmonics, setHarmonics] = useState(12);
   const [noise, setNoise] = useState(0.45);
+  const [keepBins, setKeepBins] = useState(4);
+  const [sketch, setSketch] = useState<Vec2[] | null>(null);
+  const [drawing, setDrawing] = useState(false);
   const [rate, setRate] = useState(20);
   const [tone, setTone] = useState(7);
   const coeffs: Coefficient[] = useMemo(
@@ -107,16 +113,38 @@ function ExperimentBody({ slug }: { slug: string }) {
       <div className="panel p-4">
         <Plot values={wave} />
         <SliderField label="Odd harmonics" min={1} max={40} step={1} value={terms} onChange={setTerms} />
-        <p className="mt-2 text-sm text-muted">{slug === "gibbs" ? `Overshoot peak ${peak.toFixed(2)}. It stays near 1.09 while the ripples get thinner.` : "The target is a jump between −1 and 1. Odd harmonics build the flat tops."}</p>
+        <p className="mt-2 text-sm text-muted">{slug === "gibbs" ? `Overshoot peak ${peak.toFixed(2)}. It settles near 1.18 — about nine percent of the jump from −1 to 1 — while the ripples get thinner.` : "The target is a jump between −1 and 1. Odd harmonics build the flat tops."}</p>
       </div>
     );
   }
 
   if (slug === "draw-anything") {
+    const source = sketch ?? circle(128);
+    const drawAnalysis = analyzePath(source, { samples: 256, smoothing: 0.15, harmonics, order: "magnitude" });
     return (
-      <p className="text-sm leading-6">
-        The full drawing tools live in the <Link className="text-blue" href="/studio/">Studio</Link>. Open an example or draw there, then drag the harmonic slider.
-      </p>
+      <div className="grid gap-4">
+        <div className="panel h-[420px]">
+          <EpicycleStage
+            analysis={drawAnalysis}
+            drawing={drawing}
+            onStroke={(points) => {
+              setSketch(points);
+              setDrawing(false);
+            }}
+            onPause={() => undefined}
+            label="Sketch reconstructed with circles"
+            view={view}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button size="sm" variant={drawing ? "primary" : "secondary"} onClick={() => setDrawing((value) => !value)}>
+            {drawing ? "Drawing" : "Draw"}
+          </Button>
+          <p className="text-sm text-muted">{drawing ? "Draw a loop, then lift your pointer." : "A quick sketch. The Studio has the full set of tools."}</p>
+        </div>
+        <SliderField label="Harmonics" min={1} max={40} step={1} value={harmonics} onChange={setHarmonics} />
+        <p className="text-sm text-muted">Average miss {formatMiss(drawAnalysis.error)} with {drawAnalysis.selected.length} circles.</p>
+      </div>
     );
   }
 
@@ -138,10 +166,10 @@ function ExperimentBody({ slug }: { slug: string }) {
             return (
               <article key={name} className="panel p-3">
                 <h2 className="font-medium">{name}</h2>
-                <p className="font-mono text-sm text-muted">miss {Math.round(result.error * 100)}%</p>
+                <p className="font-mono text-sm text-muted">miss {formatMiss(result.error)}</p>
                 {slug === "fingerprints" ? (
                   <div className="mt-2 flex h-16 items-end gap-1">
-                    {bars.map((bar) => <div key={bar.k} className="flex-1 rounded-t bg-purple" style={{ height: `${(coefficientMagnitude(bar) / max) * 100}%` }} />)}
+                    {bars.map((bar) => <div key={bar.k} className="flex-1 rounded-t bg-purple" style={{ height: `${Math.round((coefficientMagnitude(bar) / max) * 100)}%` }} />)}
                   </div>
                 ) : <Plot values={result.reconstructed.map((point) => point.y)} />}
               </article>
@@ -168,14 +196,18 @@ function ExperimentBody({ slug }: { slug: string }) {
     const clean = sampleWave((t) => sine(t, { amplitude: 1, frequency: 2, phase: 0, offset: 0, duty: 0.5 }) + 0.6 * sine(t, { amplitude: 1, frequency: 7, phase: 0, offset: 0, duty: 0.5 }), 128);
     const noisy = addNoise(clean, noise, 5);
     const bins = fft(noisy.map((value) => ({ re: value, im: 0 })));
-    const mags = bins.slice(0, 16).map((bin) => Math.hypot(bin.re, bin.im));
+    const shown = slug === "signal-cleaner" ? ifft(keepStrongest(bins, keepBins / bins.length)).map((bin) => bin.re) : noisy;
+    const mags = (slug === "signal-cleaner" ? keepStrongest(bins, keepBins / bins.length) : bins).slice(0, 16).map((bin) => Math.hypot(bin.re, bin.im));
     return (
       <div className="panel p-4">
-        <Plot values={slug === "signal-cleaner" ? clean : noisy} />
-        <div className="mt-3 flex h-24 items-end gap-1">
-          {mags.map((mag, index) => <div key={index} className="flex-1 rounded-t bg-coral" style={{ height: `${(mag / Math.max(...mags, 0.001)) * 100}%` }} />)}
+        <Plot values={shown} label={slug === "signal-cleaner" ? "Cleaned wave" : "Noisy wave"} />
+        <div className="mt-3 flex h-24 items-end gap-1" aria-label="Frequency bars">
+          {mags.map((mag, index) => <div key={index} className="flex-1 rounded-t bg-coral" style={{ height: `${Math.round((mag / Math.max(...mags, 0.001)) * 100)}%` }} />)}
         </div>
-        <div className="mt-3"><SliderField label="Noise" min={0} max={1.2} step={0.01} value={noise} display={noise.toFixed(2)} onChange={setNoise} /></div>
+        <div className="mt-3 grid gap-3">
+          <SliderField label="Noise" min={0} max={1.2} step={0.01} value={noise} display={noise.toFixed(2)} onChange={setNoise} />
+          {slug === "signal-cleaner" ? <SliderField label="Strong bins kept" min={2} max={16} step={1} value={keepBins} onChange={setKeepBins} hint="Frequencies 2 and 7, and their negative twins, are the four tallest bins." /> : null}
+        </div>
         <p className="mt-2 text-sm text-muted">The tall bars sit on frequencies 2 and 7. The rest is the noise you added.</p>
       </div>
     );
@@ -245,29 +277,14 @@ function ChallengeBody({ slug }: { slug: string }) {
   const secret = getExample("heart")!;
   const analysis = useMemo(() => analyzePath(secret.create(), { samples: 256, smoothing: 0, harmonics: 8, order: "magnitude" }), [secret]);
   const [guess, setGuess] = useState("");
-  const [count, setCount] = useState(4);
+  const [count, setCount] = useState(1);
   const [freqGuess, setFreqGuess] = useState(3);
   const [removed, setRemoved] = useState<number[]>([]);
-  const [fraction, setFraction] = useState(0.05);
   const [osc, setOsc] = useState<Oscillator[]>([
     { id: "1", amplitude: 0.5, frequency: 1, phase: 0, muted: false },
     { id: "2", amplitude: 0.2, frequency: 2, phase: 0, muted: false },
   ]);
   const squarePath = useMemo(() => analyzePath(regularPolygon(4), { samples: 256, smoothing: 0, harmonics: count, order: "frequency" }), [count]);
-  const picture = useMemo(() => {
-    const source = makePattern("portrait", 64);
-    const output = filterImage(source, 64, { kind: "percent", fraction }).output;
-    let dot = 0;
-    let left = 0;
-    let right = 0;
-    for (let i = 0; i < source.length; i++) {
-      dot += source[i] * output[i];
-      left += source[i] * source[i];
-      right += output[i] * output[i];
-    }
-    return dot / Math.sqrt(left * right || 1);
-  }, [fraction]);
-
   if (slug === "guess") {
     const options = ["Star", "Heart", "Cat", "Square"];
     return (
@@ -290,9 +307,9 @@ function ChallengeBody({ slug }: { slug: string }) {
       <div className="panel grid gap-3 p-4">
         <p className="text-sm">Get the average miss under 8% for a square.</p>
         <SliderField label="Circles" min={1} max={40} step={1} value={count} onChange={setCount} />
-        <p className="font-mono text-lg">Miss {Math.round(squarePath.error * 100)}%</p>
+        <p className="font-mono text-lg">Miss {formatMiss(squarePath.error)}</p>
         <p className="text-sm text-muted">{done ? `There. ${count} circles are enough for this goal.` : "The corners are still soft. Add a few odd frequencies."}</p>
-        <details className="text-sm"><summary>Hint</summary>Squares are built mostly from odd harmonics. Ten to twenty usually crosses 8%.</details>
+        <details className="text-sm"><summary>Hint</summary>Slowest first. The miss stays large until the third circle, the first odd harmonic, joins.</details>
       </div>
     );
   }
@@ -349,22 +366,49 @@ function ChallengeBody({ slug }: { slug: string }) {
     );
   }
 
+  return <ImageChallenge />;
+}
+
+function ImageChallenge() {
+  const originalRef = useRef<HTMLCanvasElement>(null);
+  const outputRef = useRef<HTMLCanvasElement>(null);
+  const [fraction, setFraction] = useState(0.002);
+  const source = useMemo(() => makePattern("building", 64), []);
+  const output = useMemo(() => filterImage(source, 64, { kind: "percent", fraction }).output, [source, fraction]);
+  const difference = useMemo(() => {
+    let sum = 0;
+    for (let i = 0; i < source.length; i++) sum += Math.abs(source[i] - output[i]);
+    return sum / source.length;
+  }, [source, output]);
+  useEffect(() => {
+    if (originalRef.current) paintGray(originalRef.current, source, 64);
+    if (outputRef.current) paintGray(outputRef.current, output, 64);
+  }, [source, output]);
+  const done = difference < 0.08;
   return (
     <div className="panel grid gap-3 p-4">
-      <SliderField label="Coefficients kept" min={0.01} max={0.4} step={0.01} value={fraction} display={`${Math.round(fraction * 100)}%`} onChange={setFraction} />
-      <p className="font-mono text-lg">Likeness {picture.toFixed(2)}</p>
-      <p className="text-sm text-muted">{picture > 0.9 ? "The face is readable again." : "Raise the budget until the likeness passes about 0.9."}</p>
-      <details className="text-sm"><summary>Hint</summary>A portrait needs more than a checkerboard, but still far fewer than every coefficient.</details>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <figure>
+          <figcaption className="mb-2 text-sm font-medium">Original</figcaption>
+          <canvas ref={originalRef} aria-label="Original building" className="w-full rounded-2xl bg-[#f8fafc]" />
+        </figure>
+        <figure>
+          <figcaption className="mb-2 text-sm font-medium">Reconstructed</figcaption>
+          <canvas ref={outputRef} aria-label="Reconstructed building" className="w-full rounded-2xl bg-[#f8fafc]" />
+        </figure>
+      </div>
+      <SliderField label="Coefficients kept" min={0.002} max={0.2} step={0.002} value={fraction} display={`${(fraction * 100).toFixed(1)}%`} onChange={setFraction} />
+      <p className="font-mono text-lg">Average difference {difference.toFixed(2)}</p>
+      <p className="text-sm text-muted">{done ? "The outline is back." : "The building is still a blur. Keep more coefficients."}</p>
+      <details className="text-sm"><summary>Hint</summary>Edges live in the smaller coefficients. The first fraction of a percent only keeps the smooth shape.</details>
     </div>
   );
 }
 
-function Plot({ values }: { values: number[] }) {
-  const max = Math.max(...values.map((value) => Math.abs(value)), 0.001);
-  const points = values.map((value, index) => `${(index / Math.max(1, values.length - 1)) * 560},${80 - (value / max) * 60}`).join(" ");
+function Plot({ values, label = "Plot" }: { values: number[]; label?: string }) {
   return (
-    <svg viewBox="0 0 560 100" className="h-24 w-full" role="img" aria-label="Plot">
-      <polyline fill="none" stroke="#3b82f6" strokeWidth="2" points={points} />
+    <svg viewBox="0 0 560 100" className="h-24 w-full" role="img" aria-label={label}>
+      <polyline fill="none" stroke="#3b82f6" strokeWidth="2" points={wavePoints(values, 560, 100)} />
     </svg>
   );
 }

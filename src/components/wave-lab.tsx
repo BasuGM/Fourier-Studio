@@ -19,7 +19,7 @@ import {
   triangleSeries,
   type Oscillator,
 } from "@/engine/signals";
-import { playTones, stopAudio } from "@/lib/audio";
+import { playSamples, stopAudio } from "@/lib/audio";
 import { loadJson, saveJson, STORAGE_KEYS } from "@/lib/storage";
 import { waveSchema } from "@/schema/studio";
 import { Button } from "./ui/button";
@@ -69,8 +69,6 @@ export function WaveLab() {
     saveJson(STORAGE_KEYS.waves, { version: 1, target, harmonics, oscillators });
   }, [target, harmonics, oscillators]);
 
-  useEffect(() => () => stopAudio(), []);
-
   const built = useMemo(() => {
     const count = 256;
     const ideal = sampleWave((t) => {
@@ -86,6 +84,12 @@ export function WaveLab() {
       .map((bin) => Math.hypot(bin.re, bin.im));
     return { wave: noisy, spectrum };
   }, [target, harmonics, oscillators, noise]);
+
+  useEffect(() => {
+    if (!listening) return;
+    void playSamples(built.wave, fundamental, volume);
+    return () => stopAudio();
+  }, [listening, built, fundamental, volume]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -113,17 +117,7 @@ export function WaveLab() {
 
   const maxBin = Math.max(...built.spectrum, 0.001);
 
-  async function listen(partial = false) {
-    const tones = (target === "custom" ? oscillators : seriesTones(target, harmonics))
-      .filter((tone) => !("muted" in tone) || !tone.muted)
-      .map((tone) => ({
-        frequency: tone.frequency,
-        amplitude: partial ? tone.amplitude : tone.amplitude,
-        phase: tone.phase,
-      }));
-    await playTones(tones, fundamental, volume);
-    setListening(true);
-  }
+  const harmonicTarget = target === "square" || target === "triangle" || target === "sawtooth";
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -150,16 +144,16 @@ export function WaveLab() {
             ))}
           </select>
         </label>
-        <SliderField label="Harmonics in the sum" min={1} max={24} step={1} value={harmonics} onChange={setHarmonics} />
+        {harmonicTarget ? <SliderField label="Harmonics in the sum" min={1} max={24} step={1} value={harmonics} onChange={setHarmonics} /> : null}
         {target === "noise" ? <SliderField label="Noise" min={0} max={1} step={0.01} value={noise} display={noise.toFixed(2)} onChange={setNoise} /> : null}
-        <div className="grid gap-3">
+        {target === "custom" ? <div className="grid gap-3">
           {oscillators.map((osc, index) => (
             <div key={osc.id} className="rounded-2xl border border-line p-3">
               <div className="mb-2 flex items-center justify-between text-sm">
                 <span className="font-medium">Oscillator {index + 1}</span>
                 <span className="flex gap-1">
                   <button type="button" aria-label="Duplicate oscillator" onClick={() => setOscillators((list) => [...list, { ...osc, id: crypto.randomUUID() }])}><Copy size={14} /></button>
-                  <button type="button" aria-label="Remove oscillator" onClick={() => setOscillators((list) => list.filter((item) => item.id !== osc.id))}><Trash2 size={14} /></button>
+                  <button type="button" aria-label="Remove oscillator" onClick={() => setOscillators((list) => (list.length < 2 ? list : list.filter((item) => item.id !== osc.id)))}><Trash2 size={14} /></button>
                 </span>
               </div>
               <SliderField label="Amplitude" min={0} max={1} step={0.01} value={osc.amplitude} display={osc.amplitude.toFixed(2)} onChange={(amplitude) => update(osc.id, { amplitude })} />
@@ -171,11 +165,11 @@ export function WaveLab() {
           <Button size="sm" variant="secondary" onClick={() => setOscillators((list) => [...list, { id: crypto.randomUUID(), amplitude: 0.2, frequency: list.length + 1, phase: 0, muted: false }])}>
             <Plus size={14} /> Add oscillator
           </Button>
-        </div>
+        </div> : <p className="text-sm leading-6 text-muted">This shape is drawn from its formula. Choose custom to stack your own sine waves. Listen plays the coral line.</p>}
         <SliderField label="Fundamental" min={80} max={440} step={1} value={fundamental} display={`${fundamental} Hz`} onChange={setFundamental} />
         <SliderField label="Volume" min={0} max={0.4} step={0.01} value={volume} display={volume.toFixed(2)} onChange={setVolume} />
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => void listen(false)}><Volume2 size={14} /> Listen</Button>
+          <Button size="sm" onClick={() => setListening(true)}><Volume2 size={14} /> Listen</Button>
           <Button size="sm" variant="secondary" onClick={() => { stopAudio(); setListening(false); }}><VolumeX size={14} /> Stop</Button>
         </div>
         {listening ? <p className="text-xs text-muted">Audio is on because you started it.</p> : null}
@@ -189,21 +183,3 @@ export function WaveLab() {
   }
 }
 
-function seriesTones(target: string, harmonics: number): Oscillator[] {
-  if (target === "sine" || target === "cosine" || target === "noise") {
-    return [{ id: "f", amplitude: 0.8, frequency: 1, phase: target === "cosine" ? Math.PI / 2 : 0, muted: false }];
-  }
-  const tones: Oscillator[] = [];
-  if (target === "triangle") {
-    for (let i = 0, k = 1; i < harmonics; i++, k += 2) {
-      tones.push({ id: String(k), amplitude: 0.6 / (k * k), frequency: k, phase: i % 2 ? Math.PI : 0, muted: false });
-    }
-    return tones;
-  }
-  const oddOnly = target === "square";
-  for (let k = 1; k <= (oddOnly ? harmonics * 2 : harmonics); k++) {
-    if (oddOnly && k % 2 === 0) continue;
-    tones.push({ id: String(k), amplitude: 0.7 / k, frequency: k, phase: 0, muted: false });
-  }
-  return tones;
-}

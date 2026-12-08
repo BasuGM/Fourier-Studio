@@ -31,7 +31,7 @@ export function SliderField({ label, value, min, max, step, onChange, display, h
         <Slider.Track className="relative h-2 grow rounded-full bg-[#e8ecf4]">
           <Slider.Range className="absolute h-full rounded-full bg-blue" />
         </Slider.Track>
-        <Slider.Thumb aria-label={label} className="block size-5 rounded-full border-2 border-white bg-blue shadow-md" />
+        <Slider.Thumb aria-label={label} aria-valuetext={display ?? String(value)} className="block size-5 rounded-full border-2 border-white bg-blue shadow-md" />
       </Slider.Root>
       {hint ? <span className="text-xs leading-5 text-muted">{hint}</span> : null}
     </label>

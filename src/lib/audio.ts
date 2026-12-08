@@ -11,6 +11,35 @@ export function stopAudio() {
   active = [];
 }
 
+/** Loop one cycle of samples so the sound matches the drawn wave. */
+export async function playSamples(samples: number[], fundamental: number, volume: number) {
+  stopAudio();
+  if (samples.length < 2) return;
+  const AudioCtx = window.AudioContext;
+  if (!context) context = new AudioCtx();
+  await context.resume();
+  const rate = context.sampleRate;
+  const period = Math.max(2, Math.round(rate / Math.max(20, fundamental)));
+  const buffer = context.createBuffer(1, period, rate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < period; i++) {
+    const index = (i / period) * (samples.length - 1);
+    const lo = Math.floor(index);
+    const hi = Math.min(samples.length - 1, lo + 1);
+    const frac = index - lo;
+    data[i] = samples[lo] * (1 - frac) + samples[hi] * frac;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  const master = context.createGain();
+  master.gain.value = Math.min(0.4, Math.max(0, volume));
+  source.connect(master);
+  master.connect(context.destination);
+  source.start();
+  active = [master, source];
+}
+
 export async function playTones(tones: Tone[], fundamental: number, volume: number) {
   stopAudio();
   const AudioCtx = window.AudioContext;

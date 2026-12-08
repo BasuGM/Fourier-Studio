@@ -22,6 +22,11 @@ function clean(path: string) {
   return path.length > 1 ? path.replace(/\/$/, "") : path;
 }
 
+function isCurrent(pathname: string, href: string) {
+  const target = clean(href);
+  return pathname === target || pathname.startsWith(`${target}/`);
+}
+
 export function SiteHeader() {
   const pathname = clean(usePathname() || "/");
   const [open, setOpen] = useState(false);
@@ -39,7 +44,7 @@ export function SiteHeader() {
               href={href}
               className={cn(
                 "rounded-full px-3 py-1.5 text-sm text-muted hover:bg-[#eef2ff] hover:text-ink",
-                pathname === clean(href) && "bg-[#eef2ff] font-medium text-blue",
+                isCurrent(pathname, href) && "bg-[#eef2ff] font-medium text-blue",
               )}
             >
               {label}
@@ -63,7 +68,10 @@ export function SiteHeader() {
               key={href}
               href={href}
               onClick={() => setOpen(false)}
-              className="rounded-xl px-3 py-2 text-sm hover:bg-[#eef2ff]"
+              className={cn(
+                "rounded-xl px-3 py-2 text-sm hover:bg-[#eef2ff]",
+                isCurrent(pathname, href) && "bg-[#eef2ff] font-medium text-blue",
+              )}
             >
               {label}
             </Link>
