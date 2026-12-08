@@ -184,13 +184,13 @@ export function StudioApp() {
   }
 
   if (!ready) {
-    return <div className="panel h-[clamp(15rem,50dvh,24rem)] lg:h-full" aria-hidden />;
+    return <div className="panel h-full min-h-0" aria-hidden />;
   }
   const sampleIndex = Math.max(0, SAMPLE_CHOICES.indexOf(state.samples));
 
   return (
-    <div className="grid min-h-0 min-w-0 items-start gap-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-stretch">
-      <section className="panel flex min-h-0 min-w-0 flex-col overflow-hidden">
+    <div className="grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1.2fr)_minmax(11rem,0.85fr)] gap-3 md:grid-cols-[minmax(0,1fr)_20.5rem] md:grid-rows-1 md:gap-4">
+      <section className="panel flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 sm:px-4 sm:py-3">
           <Button size="sm" variant={drawing ? "primary" : "secondary"} onClick={() => setDrawing((value) => !value)}>
             <Pencil size={16} /> {drawing ? "Drawing" : "Draw"}
@@ -254,7 +254,7 @@ export function StudioApp() {
             {state.exampleId ? getExample(state.exampleId)?.name : "Custom drawing"}
           </span>
         </div>
-        <div className="relative h-[clamp(15rem,50dvh,24rem)] bg-white sm:h-[clamp(17rem,52dvh,30rem)] lg:h-auto lg:min-h-0 lg:flex-1">
+        <div className="relative min-h-0 flex-1 bg-white">
           <EpicycleStage
             analysis={analysis}
             drawing={drawing}
@@ -340,7 +340,7 @@ export function StudioApp() {
         </div>
       </section>
 
-      <aside className="panel grid min-h-0 min-w-0 content-start gap-4 overflow-x-hidden p-4 lg:overflow-y-auto lg:overscroll-y-contain [&>*]:min-w-0">
+      <aside className="panel grid min-h-0 min-w-0 content-start gap-4 overflow-x-hidden overflow-y-auto overscroll-y-contain p-4 [&>*]:min-w-0">
         <div>
           <p className="text-sm font-medium">Average miss</p>
           <p className="font-mono text-2xl text-ink">{formatMiss(analysis.error)}</p>

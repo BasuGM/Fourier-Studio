@@ -8,10 +8,10 @@ export const metadata: Metadata = {
 
 export default function Page() {
   return (
-    <div className="grid min-w-0 gap-3 lg:h-[calc(100dvh-7.5rem)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-4">
+    <div className="studio-fit grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-2 sm:gap-3">
       <header className="max-w-3xl">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Epicycle Studio</h1>
-        <p className="mt-1 text-sm leading-5 text-muted">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Epicycle Studio</h1>
+        <p className="mt-0.5 text-sm leading-5 text-muted">
           A closed drawing is a loop in the plane. Its Fourier coefficients are the circles that draw it.
         </p>
       </header>
