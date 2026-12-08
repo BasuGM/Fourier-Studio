@@ -12,7 +12,9 @@
 - **The same link opens the same example.** A catalog shape and its harmonic count travel in the URL.
 - **Frequencies are something you can remove.** Click a bar, quiet a tone, or keep only the coefficients that still look like the picture.
 
-The home page puts a cycling drawing beside the title. **Open the Studio** starts from the star. **Browse examples** opens the gallery. Under that are three short ideas, then featured shapes you can open with their own harmonic count.
+![The home page. A five-pointed star is drawn by rotating circles beside the title, and three idea cards start underneath.](docs/images/hero.png)
+
+The home page. **Five-pointed star** is drawn beside the title with 48 circles, and the coral trail fades behind the pen. **Open the Studio** starts there. **Browse examples** opens the gallery. Under that are three short ideas, then featured shapes you can open with their own harmonic count.
 
 ## Quick start
 
@@ -27,19 +29,37 @@ Open [Fourier Studio locally](http://localhost:3000). Choose **Open the Studio**
 
 ## Screens
 
+![The studio. Infinity is drawn by eight circles. Harmonics, trail, and playback sit in the side panel.](docs/images/studio.png)
+
 The studio is a canvas and a panel. Draw a stroke, pick an example, or type a letter. Harmonics, speed, trail, smoothing, and direction rewrite the same path. The coral line fades behind the pen. Play, pause, step, and zoom sit on the canvas. Export writes a PNG, an SVG, or the coefficients as JSON or CSV. **Share** copies a link.
+
+![The wave playground. A square-wave sum in coral, purple bars for the odd harmonics, and listen controls on the side.](docs/images/waves.png)
 
 The wave playground adds sine waves, compares the sum with a classic shape, and plays a tone only after you ask.
 
+![The frequency explorer. A noisy blue wave, its coral rebuild, and bars you can click to remove a frequency.](docs/images/frequency.png)
+
 The frequency explorer shows one signal as a wave and as bars. Click a bar to take that frequency out.
+
+![The image lab. A landscape, its magnitude spectrum, and a low-pass blur.](docs/images/images.png)
 
 The image lab treats a picture as a wave in two directions. Smooth areas are slow changes. Edges are fast ones. An upload stays in this browser.
 
+![The gallery. Category filters above cards for a circle, an ellipse, a triangle, a square, a pentagon, and a hexagon.](docs/images/gallery.png)
+
 The gallery is the catalog: geometry, nature, objects, places, math, and letters. A card opens in the studio. Favorites stay on this device.
+
+![Learn. Chapter 6, Drawing with epicycles, with a prediction to check and circles tracing a path.](docs/images/learn.png)
 
 Learn is fifteen short chapters. The picture moves, then a question asks you to predict what changed, then the formula shows up.
 
-Experiments are eleven single-idea demos, from the circle machine and a square wave to Gibbs overshoot, sampling, and sound. Challenges are six short puzzles with a hint when you want one.
+![An experiment. Odd harmonics building toward a square wave.](docs/images/experiments.png)
+
+Experiments are eleven single-idea demos, from the circle machine and a square wave to Gibbs overshoot, sampling, and sound.
+
+![A challenge. Guess the drawing from a few circles. The choices are Star, Heart, Cat, and Square, and a hint stays closed.](docs/images/challenges.png)
+
+Challenges are six short puzzles with a hint when you want one.
 
 ## One picture
 
