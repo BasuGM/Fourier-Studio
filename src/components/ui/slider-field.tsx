@@ -21,7 +21,7 @@ export function SliderField({ label, value, min, max, step, onChange, display, h
         <span className="font-mono text-xs text-muted">{display ?? value}</span>
       </span>
       <Slider.Root
-        className="relative flex h-7 touch-none items-center select-none"
+        className="relative flex h-7 min-w-0 touch-none items-center select-none"
         min={min}
         max={max}
         step={step}

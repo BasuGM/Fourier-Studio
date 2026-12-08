@@ -2,9 +2,10 @@
 
 import { useEffect, useImperativeHandle, useRef } from "react";
 import type { Ref } from "react";
-import { epicycleFrame, type PathAnalysis } from "@/engine/epicycles";
+import { epicycleFrame, coefficientMagnitude, type PathAnalysis } from "@/engine/epicycles";
 import type { Vec2 } from "@/engine/resample";
 import { paletteColor } from "@/data/palettes";
+import { fitFrame, type ViewFrame } from "@/lib/frame";
 
 export type StageHandle = {
   step: (delta: number) => void;
@@ -184,18 +185,28 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
     };
   }, []);
 
+  function currentFrame(w: number, h: number): ViewFrame {
+    const options = viewRef.current;
+    const path = analysisRef.current;
+    let radius = 0;
+    for (const coeff of path.selected) radius = Math.max(radius, coefficientMagnitude(coeff));
+    const fitted = fitFrame(path.sampled, w, h, Math.min(0.3, radius * 0.4));
+    const scale = options.viewScale * camera.current.zoom;
+    return { cx: fitted.cx, cy: fitted.cy, fit: fitted.fit * (scale > 0 ? scale : 1) };
+  }
+
   function worldFromEvent(event: { clientX: number; clientY: number }): Vec2 | null {
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     const { w, h } = size.current;
-    const x = ((event.clientX - rect.left) / rect.width) * w;
-    const y = ((event.clientY - rect.top) / rect.height) * h;
-    const fit = Math.min(w, h) * 0.38 * viewRef.current.viewScale * camera.current.zoom;
-    if (fit === 0) return null;
+    const x = ((event.clientX - rect.left) / Math.max(1, rect.width)) * w;
+    const y = ((event.clientY - rect.top) / Math.max(1, rect.height)) * h;
+    const frame = currentFrame(w, h);
+    if (frame.fit === 0) return null;
     return {
-      x: (x - w / 2) / fit + camera.current.x,
-      y: -(y - h / 2) / fit + camera.current.y,
+      x: (x - w / 2) / frame.fit + frame.cx + camera.current.x,
+      y: -(y - h / 2) / frame.fit + frame.cy + camera.current.y,
     };
   }
 
@@ -210,10 +221,10 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, w, h);
-    const fit = Math.min(w, h) * 0.38 * options.viewScale * camera.current.zoom;
+    const placed = currentFrame(w, h);
     const toScreen = (point: Vec2) => ({
-      x: w / 2 + (point.x - camera.current.x) * fit,
-      y: h / 2 - (point.y - camera.current.y) * fit,
+      x: w / 2 + (point.x - placed.cx - camera.current.x) * placed.fit,
+      y: h / 2 - (point.y - placed.cy - camera.current.y) * placed.fit,
     });
     const time = wrap(timeRef.current + options.phase);
 
@@ -221,14 +232,14 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
       const frame = epicycleFrame(path.selected, time);
       const pen = frame.points[frame.points.length - 1] ?? { x: 0, y: 0 };
       if (options.follow && !drawingRef.current) {
-        camera.current.x += (pen.x - camera.current.x) * 0.12;
-        camera.current.y += (pen.y - camera.current.y) * 0.12;
+        camera.current.x += (pen.x - placed.cx - camera.current.x) * 0.12;
+        camera.current.y += (pen.y - placed.cy - camera.current.y) * 0.12;
       }
       if (options.showOriginal) stroke(ctx, path.sampled.map(toScreen), "#94a3b8", 1.5, [5, 6]);
       if (options.showParts) {
         const origin = toScreen({ x: 0, y: 0 });
         path.selected.slice(0, 10).forEach((coeff, index) => {
-          const radius = Math.hypot(coeff.re, coeff.im) * fit;
+          const radius = Math.hypot(coeff.re, coeff.im) * placed.fit;
           ctx.beginPath();
           ctx.arc(origin.x, origin.y, radius, 0, Math.PI * 2);
           ctx.strokeStyle = paletteColor(options.palette, index);
@@ -257,7 +268,7 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
           ctx.lineWidth = 1.6;
           ctx.stroke();
         }
-        const radius = (frame.radii[index] ?? 0) * fit;
+        const radius = (frame.radii[index] ?? 0) * placed.fit;
         if (options.showCircles && radius > 0.75 && index < 96) {
           ctx.beginPath();
           ctx.arc(start.x, start.y, radius, 0, Math.PI * 2);
@@ -319,9 +330,10 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
         }
         if (!drag.current) return;
         const { w, h } = size.current;
-        const fit = Math.min(w, h) * 0.38 * viewRef.current.viewScale * camera.current.zoom;
-        camera.current.x = drag.current.cx - (event.clientX - drag.current.px) / fit;
-        camera.current.y = drag.current.cy + (event.clientY - drag.current.py) / fit;
+        const frame = currentFrame(w, h);
+        if (frame.fit === 0) return;
+        camera.current.x = drag.current.cx - (event.clientX - drag.current.px) / frame.fit;
+        camera.current.y = drag.current.cy + (event.clientY - drag.current.py) / frame.fit;
       }}
       onPointerUp={(event) => {
         if (drawing && strokeRef.current.length > 3) onStrokeRef.current(strokeRef.current.slice());

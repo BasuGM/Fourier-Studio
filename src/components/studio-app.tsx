@@ -184,14 +184,14 @@ export function StudioApp() {
   }
 
   if (!ready) {
-    return <div className="panel h-[520px]" aria-hidden />;
+    return <div className="panel h-[clamp(15rem,50dvh,24rem)] lg:h-full" aria-hidden />;
   }
   const sampleIndex = Math.max(0, SAMPLE_CHOICES.indexOf(state.samples));
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <section className="panel overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+    <div className="grid min-h-0 min-w-0 items-start gap-4 lg:h-full lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-stretch">
+      <section className="panel flex min-h-0 min-w-0 flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 sm:px-4 sm:py-3">
           <Button size="sm" variant={drawing ? "primary" : "secondary"} onClick={() => setDrawing((value) => !value)}>
             <Pencil size={16} /> {drawing ? "Drawing" : "Draw"}
           </Button>
@@ -250,9 +250,11 @@ export function StudioApp() {
               </Dialog.Content>
             </Dialog.Portal>
           </Dialog.Root>
-          <span className="ml-auto text-sm text-muted">{state.exampleId ? getExample(state.exampleId)?.name : "Custom drawing"}</span>
+          <span className="max-w-full min-w-0 flex-1 basis-full truncate text-sm text-muted sm:basis-auto sm:text-right">
+            {state.exampleId ? getExample(state.exampleId)?.name : "Custom drawing"}
+          </span>
         </div>
-        <div className="relative h-[min(68vh,640px)] min-h-[420px] bg-white">
+        <div className="relative h-[clamp(15rem,50dvh,24rem)] bg-white sm:h-[clamp(17rem,52dvh,30rem)] lg:h-auto lg:min-h-0 lg:flex-1">
           <EpicycleStage
             analysis={analysis}
             drawing={drawing}
@@ -290,21 +292,23 @@ export function StudioApp() {
             </p>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3">
-          <Button size="icon" variant="secondary" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlaying((value) => !value)}>
-            {playing ? <Pause size={16} /> : <Play size={16} />}
-          </Button>
-          <Button size="icon" variant="secondary" aria-label="Restart" onClick={() => stage.current?.restart()}>
-            <RotateCcw size={16} />
-          </Button>
-          <Button size="icon" variant="secondary" aria-label="Step back" onClick={() => stage.current?.step(-0.02)}>
-            <SkipBack size={16} />
-          </Button>
-          <Button size="icon" variant="secondary" aria-label="Step forward" onClick={() => stage.current?.step(0.02)}>
-            <SkipForward size={16} />
-          </Button>
-          <label className="mx-2 flex min-w-40 flex-1 items-center gap-2 text-xs text-muted">
-            Time
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-2.5 sm:px-4 sm:py-3">
+          <div className="flex items-center gap-1.5">
+            <Button size="icon" variant="secondary" aria-label={playing ? "Pause" : "Play"} onClick={() => setPlaying((value) => !value)}>
+              {playing ? <Pause size={16} /> : <Play size={16} />}
+            </Button>
+            <Button size="icon" variant="secondary" aria-label="Restart" onClick={() => stage.current?.restart()}>
+              <RotateCcw size={16} />
+            </Button>
+            <Button size="icon" variant="secondary" aria-label="Step back" onClick={() => stage.current?.step(-0.02)}>
+              <SkipBack size={16} />
+            </Button>
+            <Button size="icon" variant="secondary" aria-label="Step forward" onClick={() => stage.current?.step(0.02)}>
+              <SkipForward size={16} />
+            </Button>
+          </div>
+          <label className="flex min-w-[8.5rem] flex-1 items-center gap-2 text-xs text-muted">
+            <span className="sr-only sm:not-sr-only">Time</span>
             <input
               type="range"
               min={0}
@@ -312,7 +316,7 @@ export function StudioApp() {
               step={0.001}
               value={clock}
               aria-label="Timeline"
-              className="w-full accent-blue"
+              className="h-8 w-full min-w-0 accent-blue"
               onChange={(event) => {
                 const time = Number(event.target.value);
                 setPlaying(false);
@@ -324,6 +328,7 @@ export function StudioApp() {
           <Button
             size="sm"
             variant={buildup ? "primary" : "secondary"}
+            className="w-full sm:w-auto"
             onClick={() => {
               setRevealed(1);
               setBuildup((value) => !value);
@@ -335,7 +340,7 @@ export function StudioApp() {
         </div>
       </section>
 
-      <aside className="panel grid max-h-[calc(100vh-7rem)] gap-4 overflow-auto p-4">
+      <aside className="panel grid min-h-0 min-w-0 content-start gap-4 overflow-x-hidden p-4 lg:overflow-y-auto lg:overscroll-y-contain [&>*]:min-w-0">
         <div>
           <p className="text-sm font-medium">Average miss</p>
           <p className="font-mono text-2xl text-ink">{formatMiss(analysis.error)}</p>
@@ -372,7 +377,7 @@ export function StudioApp() {
           <select
             value={state.order}
             onChange={(event) => state.patch({ order: event.target.value as "magnitude" | "frequency" })}
-            className="h-10 rounded-xl border border-line bg-white px-3"
+            className="h-10 w-full min-w-0 rounded-xl border border-line bg-white px-3"
           >
             <option value="magnitude">Largest circles first</option>
             <option value="frequency">Slowest circles first</option>
@@ -383,14 +388,14 @@ export function StudioApp() {
           <select
             value={state.palette}
             onChange={(event) => state.patch({ palette: event.target.value })}
-            className="h-10 rounded-xl border border-line bg-white px-3"
+            className="h-10 w-full min-w-0 rounded-xl border border-line bg-white px-3"
           >
             {PALETTE_NAMES.map((name) => (
               <option key={name}>{name}</option>
             ))}
           </select>
         </label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={state.direction === 1 ? "primary" : "secondary"} onClick={() => state.patch({ direction: 1 })}>Forward</Button>
           <Button size="sm" variant={state.direction === -1 ? "primary" : "secondary"} onClick={() => state.patch({ direction: -1 })}>Backward</Button>
         </div>
@@ -410,14 +415,14 @@ export function StudioApp() {
           <div className="mt-3 grid gap-3">
             <p className="text-xs leading-5 text-muted">Separate SVG pieces are joined so one set of circles can draw the whole shape.</p>
             <form
-              className="flex gap-2"
+              className="flex flex-wrap gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 const points = textToPath(text);
                 if (points.length > 1) state.setPoints(points);
               }}
             >
-              <input value={text} onChange={(event) => setText(event.target.value)} aria-label="Text to draw" className="h-10 min-w-0 flex-1 rounded-xl border border-line px-3" />
+              <input value={text} onChange={(event) => setText(event.target.value)} aria-label="Text to draw" className="h-10 min-w-0 flex-1 basis-32 rounded-xl border border-line px-3" />
               <Button type="submit" size="sm" variant="secondary">Draw text</Button>
             </form>
             <textarea value={svg} onChange={(event) => setSvg(event.target.value)} aria-label="SVG path data" rows={3} className="rounded-xl border border-line p-2 font-mono text-xs" />
@@ -459,17 +464,29 @@ export function StudioApp() {
 function Spectrum({ analysis }: { analysis: ReturnType<typeof analyzePath> }) {
   const bars = [...analysis.selected].sort((a, b) => a.k - b.k);
   const max = Math.max(...bars.map((bar) => coefficientMagnitude(bar)), 0.0001);
+  const labeled = bars.length > 0 && bars.length <= 16;
   return (
-    <div>
+    <div className="min-w-0">
       <p className="mb-2 text-sm font-medium">Frequency spectrum</p>
-      <div className="flex h-24 items-end gap-1 overflow-x-auto">
+      <div className={`flex h-24 min-w-0 items-stretch ${labeled ? "gap-1" : "gap-px"}`}>
         {bars.map((bar) => (
-          <div key={bar.k} className="flex w-5 shrink-0 flex-col items-center gap-1">
-            <div className="w-full rounded-t-md bg-purple" style={{ height: `${Math.round((coefficientMagnitude(bar) / max) * 100)}%` }} />
-            <span className="font-mono text-[10px] text-muted">{bar.k}</span>
+          <div key={bar.k} title={`Frequency ${bar.k}`} className="flex h-full min-w-0 flex-1 flex-col justify-end">
+            <div className="flex w-full min-h-0 flex-1 items-end">
+              <div
+                className="w-full rounded-t-sm bg-purple"
+                style={{ height: `${Math.max(4, Math.round((coefficientMagnitude(bar) / max) * 100))}%` }}
+              />
+            </div>
+            {labeled ? <span className="mt-1 text-center font-mono text-[9px] leading-none text-muted">{bar.k}</span> : null}
           </div>
         ))}
       </div>
+      {labeled || bars.length === 0 ? null : (
+        <div className="mt-1 flex justify-between font-mono text-[10px] text-muted">
+          <span>{bars[0].k}</span>
+          <span>{bars[bars.length - 1].k}</span>
+        </div>
+      )}
     </div>
   );
 }
