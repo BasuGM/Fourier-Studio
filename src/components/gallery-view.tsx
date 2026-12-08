@@ -68,7 +68,7 @@ export function GalleryView() {
       </div>
       <div className="flex flex-wrap gap-2">
         {["All", ...CATEGORIES].map((item) => (
-          <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-full px-3 py-1.5 text-sm ${category === item ? "bg-blue text-white" : "bg-white text-muted"}`}>
+          <button key={item} type="button" onClick={() => setCategory(item)} className={`rounded-md px-3 py-1.5 text-sm ${category === item ? "bg-blue text-white" : "bg-white text-muted"}`}>
             {item}
           </button>
         ))}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { ZoomIn, ZoomOut } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
 import { epicycleFrame, coefficientMagnitude, type PathAnalysis } from "@/engine/epicycles";
 import type { Vec2 } from "@/engine/resample";
@@ -44,6 +45,14 @@ type Props = {
   label: string;
 };
 
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 1.25;
+
+function clampZoom(value: number) {
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value));
+}
+
 function wrap(time: number) {
   const value = time % 1;
   return value < 0 ? value + 1 : value;
@@ -70,6 +79,7 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
   const reducedRef = useRef(false);
   const endedRef = useRef(false);
   const camera = useRef({ x: 0, y: 0, zoom: 1 });
+  const [zoom, setZoom] = useState(1);
   const size = useRef({ w: 1, h: 1, dpr: 1 });
   const drag = useRef<{ px: number; py: number; cx: number; cy: number } | null>(null);
   const onStrokeRef = useRef(onStroke);
@@ -113,24 +123,26 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
     return () => media.removeEventListener("change", apply);
   }, []);
 
-  useEffect(() => {
-    if (drawing) {
-      camera.current = { x: 0, y: 0, zoom: 1 };
-    }
-  }, [drawing]);
+  function applyZoom(next: number) {
+    const clamped = clampZoom(next);
+    camera.current.zoom = clamped;
+    setZoom(clamped);
+  }
+
+  function resetView() {
+    camera.current = { x: 0, y: 0, zoom: 1 };
+    setZoom(1);
+  }
+
+  const [wasDrawing, setWasDrawing] = useState(drawing);
+  if (drawing !== wasDrawing) {
+    setWasDrawing(drawing);
+    if (drawing) setZoom(1);
+  }
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const onWheel = (event: WheelEvent) => {
-      if (drawingRef.current) return;
-      event.preventDefault();
-      const next = camera.current.zoom * (event.deltaY > 0 ? 0.92 : 1.08);
-      camera.current.zoom = Math.min(8, Math.max(0.35, next));
-    };
-    canvas.addEventListener("wheel", onWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", onWheel);
-  }, []);
+    if (drawing) camera.current = { x: 0, y: 0, zoom: 1 };
+  }, [drawing]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -303,6 +315,7 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
   });
 
   return (
+    <div className="relative h-full w-full">
     <canvas
       ref={canvasRef}
       role="img"
@@ -344,9 +357,40 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
         }
       }}
       onDoubleClick={() => {
-        camera.current = { x: 0, y: 0, zoom: 1 };
+        resetView();
       }}
     />
+      {drawing ? null : (
+        <div className="absolute right-3 bottom-3 flex items-center gap-1 rounded-md border border-line bg-white/95 p-1 shadow-sm">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            disabled={zoom <= ZOOM_MIN + 0.001}
+            className="inline-flex size-8 items-center justify-center rounded-md text-ink hover:bg-[#f1f5f9] disabled:opacity-40"
+            onClick={() => applyZoom(zoom / ZOOM_STEP)}
+          >
+            <ZoomOut size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Reset zoom to fit"
+            className="h-8 min-w-12 rounded-md px-1 font-mono text-xs text-ink hover:bg-[#f1f5f9]"
+            onClick={resetView}
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            disabled={zoom >= ZOOM_MAX - 0.001}
+            className="inline-flex size-8 items-center justify-center rounded-md text-ink hover:bg-[#f1f5f9] disabled:opacity-40"
+            onClick={() => applyZoom(zoom * ZOOM_STEP)}
+          >
+            <ZoomIn size={16} />
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

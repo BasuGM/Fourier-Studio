@@ -47,7 +47,7 @@ export function ImageLab() {
             {item}
           </Button>
         ))}
-        <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-line px-3 text-sm">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-md border border-line px-3 text-sm">
           Upload
           <input
             type="file"

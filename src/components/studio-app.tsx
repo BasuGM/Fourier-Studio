@@ -214,7 +214,7 @@ export function StudioApp() {
               <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[80vh] w-[min(720px,calc(100%-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-3xl bg-surface p-5 shadow-xl">
                 <div className="flex items-start justify-between gap-3">
                   <Dialog.Title className="text-lg font-semibold">Example library</Dialog.Title>
-                  <Dialog.Close className="rounded-full p-2 hover:bg-[#eef2ff]" aria-label="Close">
+                  <Dialog.Close className="rounded-md p-2 hover:bg-[#eef2ff]" aria-label="Close">
                     <X size={16} />
                   </Dialog.Close>
                 </div>
@@ -237,7 +237,7 @@ export function StudioApp() {
                               key={example.id}
                               type="button"
                               onClick={() => load(example.id)}
-                              className="rounded-full border border-line px-3 py-1.5 text-sm hover:border-blue hover:text-blue"
+                              className="rounded-md border border-line px-3 py-1.5 text-sm hover:border-blue hover:text-blue"
                             >
                               {example.name}
                             </button>
@@ -287,7 +287,7 @@ export function StudioApp() {
             }}
           />
           {drawing ? (
-            <p className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1 text-sm text-muted">
+            <p className="pointer-events-none absolute bottom-4 left-4 rounded-md bg-white/90 px-3 py-1 text-sm text-muted">
               Draw a loop, then lift your pointer.
             </p>
           ) : null}

@@ -43,7 +43,7 @@ export function SiteHeader() {
               key={href}
               href={href}
               className={cn(
-                "rounded-full px-3 py-1.5 text-sm text-muted hover:bg-[#eef2ff] hover:text-ink",
+                "rounded-md px-3 py-1.5 text-sm text-muted hover:bg-[#eef2ff] hover:text-ink",
                 isCurrent(pathname, href) && "bg-[#eef2ff] font-medium text-blue",
               )}
             >
@@ -53,7 +53,7 @@ export function SiteHeader() {
         </nav>
         <button
           type="button"
-          className="inline-flex size-10 items-center justify-center rounded-full border border-line lg:hidden"
+          className="inline-flex size-10 items-center justify-center rounded-md border border-line lg:hidden"
           aria-expanded={open}
           aria-label={open ? "Close menu" : "Open menu"}
           onClick={() => setOpen((value) => !value)}
@@ -69,7 +69,7 @@ export function SiteHeader() {
               href={href}
               onClick={() => setOpen(false)}
               className={cn(
-                "rounded-xl px-3 py-2 text-sm hover:bg-[#eef2ff]",
+                "rounded-md px-3 py-2 text-sm hover:bg-[#eef2ff]",
                 isCurrent(pathname, href) && "bg-[#eef2ff] font-medium text-blue",
               )}
             >
