@@ -23,8 +23,8 @@ import { downloadText } from "@/lib/download";
 import { formatMiss } from "@/lib/plot";
 import { pointsFromSvgPath } from "@/lib/svg-path";
 import { loadJson, saveJson, STORAGE_KEYS } from "@/lib/storage";
-import { studioSchema } from "@/schema/studio";
-import { snapshotOf, useStudio } from "@/stores/studio";
+import { storedStudioSchema } from "@/schema/studio";
+import { snapshotOf, upgradeSnapshot, useStudio } from "@/stores/studio";
 import { EpicycleStage, type StageHandle } from "./epicycle-stage";
 import { Button } from "./ui/button";
 import { SliderField } from "./ui/slider-field";
@@ -57,8 +57,17 @@ export function StudioApp() {
         useStudio.getState().patch({ harmonics: Math.round(harmonicParam) });
       }
     } else {
-      const saved = loadJson(STORAGE_KEYS.studio, studioSchema);
-      if (saved && saved.points.length > 1) useStudio.getState().patch(saved);
+      const saved = loadJson(STORAGE_KEYS.studio, storedStudioSchema);
+      if (saved && saved.points.length > 1) {
+        useStudio.getState().patch(upgradeSnapshot(saved));
+        if (saved.version === 1) {
+          try {
+            saveJson(STORAGE_KEYS.studio, snapshotOf(useStudio.getState()));
+          } catch {
+            // Ignore a snapshot that fails validation.
+          }
+        }
+      }
     }
     /* eslint-disable react-hooks/set-state-in-effect -- apply the share URL before the stage paints */
     setReady(true);

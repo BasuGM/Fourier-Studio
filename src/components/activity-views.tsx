@@ -21,7 +21,7 @@ const view = {
   speed: 0.16,
   direction: 1 as const,
   phase: 0,
-  trail: 0.6,
+  trail: 0.85,
   viewScale: 1,
   circleOpacity: 0.85,
   lineWidth: 2,

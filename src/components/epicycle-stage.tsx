@@ -262,7 +262,7 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
         ctx.globalAlpha = 1;
       }
       if (options.showReconstruction) {
-        stroke(ctx, trailOf(path.reconstructed, time, options.trail).map(toScreen), "#f97360", options.lineWidth);
+        strokeFaded(ctx, trailOf(path.reconstructed, time, options.trail).map(toScreen), "#f97360", options.lineWidth);
       }
       frame.points.forEach((point, index) => {
         if (index === frame.points.length - 1) return;
@@ -392,6 +392,35 @@ export function EpicycleStage({ analysis, view, drawing, onStroke, onPause, onFr
       )}
     </div>
   );
+}
+
+function strokeFaded(
+  ctx: CanvasRenderingContext2D,
+  points: { x: number; y: number }[],
+  color: string,
+  width: number,
+) {
+  const count = points.length;
+  if (count < 2) return;
+  const bands = Math.min(48, count - 1);
+  const previous = ctx.globalAlpha;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.setLineDash([]);
+  for (let band = 0; band < bands; band++) {
+    const start = Math.floor((band / bands) * (count - 1));
+    const end = Math.floor(((band + 1) / bands) * (count - 1));
+    if (end <= start) continue;
+    const fade = (band + 1) / bands;
+    ctx.globalAlpha = previous * fade * fade;
+    ctx.beginPath();
+    ctx.moveTo(points[start].x, points[start].y);
+    for (let i = start + 1; i <= end; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = previous;
 }
 
 function stroke(

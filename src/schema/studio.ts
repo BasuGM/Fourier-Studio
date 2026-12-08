@@ -2,8 +2,7 @@ import { z } from "zod";
 
 export const pointSchema = z.object({ x: z.number(), y: z.number() });
 
-export const studioSchema = z.object({
-  version: z.literal(1),
+const studioFields = {
   exampleId: z.string().nullable(),
   points: z.array(pointSchema).max(4000),
   harmonics: z.number().min(1).max(256),
@@ -26,7 +25,18 @@ export const studioSchema = z.object({
   showParts: z.boolean(),
   follow: z.boolean(),
   loop: z.boolean(),
+};
+
+export const studioSchema = z.object({
+  version: z.literal(2),
+  ...studioFields,
 });
+
+/** Accepts a saved session from before the harmonic and trail defaults changed. */
+export const storedStudioSchema = z.union([
+  z.object({ version: z.literal(1), ...studioFields }),
+  studioSchema,
+]);
 
 export type StudioSnapshot = z.infer<typeof studioSchema>;
 

@@ -14,8 +14,9 @@ const CYCLE = ["star", "butterfly", "infinity", "flower", "saturn"];
 
 export function HomePage() {
   const [index, setIndex] = useState(0);
-  const [harmonics, setHarmonics] = useState(16);
+  const [tuned, setTuned] = useState<{ id: string; harmonics: number } | null>(null);
   const example = getExample(CYCLE[index]) ?? getExample("star")!;
+  const harmonics = tuned?.id === example.id ? tuned.harmonics : example.harmonics;
   const points = useMemo(() => example.create(), [example]);
   const analysis = useMemo(
     () => analyzePath(points, { samples: 512, smoothing: example.smoothing, harmonics, order: "magnitude" }),
@@ -55,7 +56,7 @@ export function HomePage() {
                 speed: 0.16,
                 direction: 1,
                 phase: 0,
-                trail: 0.55,
+                trail: 0.85,
                 viewScale: 1,
                 circleOpacity: 0.9,
                 lineWidth: 2.4,
@@ -76,7 +77,14 @@ export function HomePage() {
               <span className="font-medium">{example.name}</span>
               <span className="text-muted">Changes on its own</span>
             </div>
-            <SliderField label="Harmonics" min={1} max={48} step={1} value={harmonics} onChange={setHarmonics} />
+            <SliderField
+              label="Harmonics"
+              min={1}
+              max={48}
+              step={1}
+              value={harmonics}
+              onChange={(value) => setTuned({ id: example.id, harmonics: value })}
+            />
           </div>
         </div>
       </section>

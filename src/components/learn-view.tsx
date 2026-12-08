@@ -131,7 +131,7 @@ const stageView = {
   speed: 0.18,
   direction: 1 as const,
   phase: 0,
-  trail: 0.7,
+  trail: 0.85,
   viewScale: 1,
   circleOpacity: 0.9,
   lineWidth: 2,

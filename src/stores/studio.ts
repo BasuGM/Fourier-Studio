@@ -5,9 +5,14 @@ import { getExample } from "@/data/catalog";
 import { PALETTE_NAMES } from "@/data/palettes";
 import type { FrequencyOrder } from "@/engine/epicycles";
 import type { Vec2 } from "@/engine/resample";
-import { studioSchema, type StudioSnapshot } from "@/schema/studio";
+import { storedStudioSchema, studioSchema, type StudioSnapshot } from "@/schema/studio";
+import type { z } from "zod";
 
 const starter = getExample("star");
+const CUSTOM_HARMONIC_FLOOR = 80;
+const DEFAULT_TRAIL = 0.85;
+
+type StoredStudio = z.infer<typeof storedStudioSchema>;
 
 type StudioState = StudioSnapshot & {
   loadExample: (id: string) => void;
@@ -16,13 +21,13 @@ type StudioState = StudioSnapshot & {
 };
 
 const initial: StudioSnapshot = {
-  version: 1,
+  version: 2,
   exampleId: "star",
   points: starter?.create() ?? [],
-  harmonics: starter?.harmonics ?? 20,
+  harmonics: starter?.harmonics ?? 48,
   speed: 0.18,
   viewScale: 1,
-  trail: 0.45,
+  trail: DEFAULT_TRAIL,
   direction: 1,
   phase: 0,
   smoothing: starter?.smoothing ?? 0,
@@ -53,13 +58,31 @@ export const useStudio = create<StudioState>((set) => ({
       smoothing: example.smoothing,
     });
   },
-  setPoints: (points) => set({ points, exampleId: null }),
+  setPoints: (points) =>
+    set((state) => ({
+      points,
+      exampleId: null,
+      harmonics: Math.min(state.samples, Math.max(state.harmonics, CUSTOM_HARMONIC_FLOOR)),
+    })),
   patch: (partial) => set(partial),
 }));
 
+/** Raise a v1 session to the longer trail and the harmonic floor. Later saves keep the sliders. */
+export function upgradeSnapshot(saved: StoredStudio): StudioSnapshot {
+  if (saved.version === 2) return saved;
+  const example = saved.exampleId ? getExample(saved.exampleId) : undefined;
+  const floor = example ? example.harmonics : CUSTOM_HARMONIC_FLOOR;
+  return {
+    ...saved,
+    version: 2,
+    trail: DEFAULT_TRAIL,
+    harmonics: Math.min(saved.samples, Math.max(saved.harmonics, floor)),
+  };
+}
+
 export function snapshotOf(state: StudioState): StudioSnapshot {
   const snapshot: StudioSnapshot = {
-    version: 1,
+    version: 2,
     exampleId: state.exampleId,
     points: state.points.slice(0, 4000),
     harmonics: state.harmonics,
